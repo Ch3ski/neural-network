@@ -35,7 +35,8 @@ public:
     /// @param target Target vector t
     /// @pre forward(input) was called right before, with the same input
     /// @pre target.size() == number of neurons in the last layer
-    /// @pre The network has at least 2 layers
+    /// @note Does nothing for a network with fewer than 2 layers: no gradients
+    ///       are added and the sample is not counted, so such a network never learns
     void backward(const linalg::Vector &input, const linalg::Vector &target);
 
     /// @brief Gradient descent step in every layer with the gradients averaged
@@ -49,7 +50,7 @@ public:
 
 private:
     /// Layers in order from input to output, never empty
-    /// (backward() needs at least 2)
+    /// (backward() only works with at least 2)
     std::vector<Layer> m_layers;
 
     /// Number n of samples passed to backward() since the last learningStep(),

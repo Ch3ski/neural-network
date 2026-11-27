@@ -30,18 +30,17 @@ void Network::forward(const linalg::Vector &input)
 void Network::backward(const linalg::Vector &input, const linalg::Vector &target)
 {
     assert(target.size() == output().size() && "Network backward: target size differs from the number of output neurons");
-    assert(m_layers.size() >= 2 && "Network backward: network need to have at least 2 layers");
+    if (m_layers.size() < 2) {
+        return;
+    }
 
     std::size_t last = m_layers.size() - 1;
     m_layers[last].backward(target, m_layers[last - 1].outputs());
 
-    const Layer *upperLayer = &m_layers.back();
-    auto begin = std::next(std::rbegin(m_layers));
-    auto end = std::prev(std::rend(m_layers));
-    for (auto it = begin; it < end; ++it) {
-
-        it->backward(*upperLayer, (it + 1)->outputs());
-        upperLayer = &(*it);
+    const Layer *upperLayer = &m_layers[last];
+    for (std::size_t i = last - 1; i >= 1; --i) {
+        m_layers[i].backward(*upperLayer, m_layers[i - 1].outputs());
+        upperLayer = &m_layers[i];
     }
 
     m_layers[0].backward(*upperLayer, input);
