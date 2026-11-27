@@ -17,7 +17,7 @@ template <typename F>
 concept DoubleFunction = std::invocable<F, double> && std::same_as<std::invoke_result_t<F, double>, double>;
 
 /// @brief Dense vector of doubles stored contiguously
-///        Used for biases b, inner potentials ξ, outputs y and gradients δ
+///        Used for biases b, inner potentials ξ, outputs y, deltas δ and bias gradients db
 class Vector
 {
 public:
@@ -27,7 +27,7 @@ public:
     explicit Vector(std::size_t size, double value);
 
     /// @brief Creates a vector from the listed values
-    /// @param list Values of the elements, in order
+    /// @param data Values of the elements, in order
     explicit Vector(std::initializer_list<double> data);
 
     /// @brief Returns the number of elements
@@ -59,6 +59,10 @@ public:
     /// @pre source.size() == size()
     template <DoubleFunction Function>
     void apply(const Vector &source, Function function);
+
+    /// @brief Sets every element to 0, the size stays the same and nothing is reallocated
+    ///        Used to clear the accumulated bias gradient after a learning step
+    void reset();
 
     /* OPERATIONS */
 
@@ -94,7 +98,15 @@ public:
     /// @return Reference to this vector
     Vector &operator-=(double scalar);
 
+    /// @brief Hadamard (element-wise) product, in place: element i becomes this[i] · other[i]
+    ///        Not a dot product, nothing is summed
+    /// @param other Vector to multiply by
+    /// @return Reference to this vector
+    /// @pre other.size() == size()
+    Vector &hadamardProduct(const Vector &other);
+
 private:
+    /// The elements, stored contiguously
     std::vector<double> m_data;
 };
 
@@ -138,6 +150,13 @@ void Vector::apply(const Vector &source, F function)
 
     for (std::size_t i = 0; i < size(); ++i) {
         m_data[i] = function(source[i]);
+    }
+}
+
+inline void Vector::reset()
+{
+    for (double &value : m_data) {
+        value = 0.0;
     }
 }
 
@@ -195,20 +214,36 @@ inline Vector &Vector::operator-=(double scalar)
     return *this;
 }
 
-// Copy versions: the parameter v is taken by value, so it already is the copy
+inline Vector &Vector::hadamardProduct(const Vector &other)
+{
+    assert(size() == other.size() && "Vector hadamardProduct: sizes differ");
+
+    for (std::size_t i = 0; i < size(); ++i) {
+        m_data[i] *= other[i];
+    }
+    return *this;
+}
+
+// Copy versions: the first parameter (v or v1) is taken by value, so it already is the copy
 // It is modified and returned (moved out, no second copy)
 
-/// @brief
-/// @param v1
-/// @param v2
-/// @return
-inline Vector operator+(Vector v1, Vector v2)
+/// @brief Adds two vectors element by element, as a copy (v1 + v2)
+/// @param v1 First vector, taken by value as the copy
+/// @param v2 Vector to add
+/// @return New vector with the results, v1 at the call site is unchanged
+/// @pre v1.size() == v2.size()
+inline Vector operator+(Vector v1, const Vector &v2)
 {
     v1 += v2;
     return v1;
 }
 
-inline Vector operator-(Vector v1, Vector v2)
+/// @brief Subtracts two vectors element by element, as a copy (v1 - v2)
+/// @param v1 Vector to subtract from, taken by value as the copy
+/// @param v2 Vector to subtract
+/// @return New vector with the results, v1 at the call site is unchanged
+/// @pre v1.size() == v2.size()
+inline Vector operator-(Vector v1, const Vector &v2)
 {
     v1 -= v2;
     return v1;
