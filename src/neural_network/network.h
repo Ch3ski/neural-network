@@ -27,20 +27,34 @@ public:
     /// @param input Input vector x
     void forward(const linalg::Vector &input);
 
-    /// @brief Backpropagation for one sample.
-    /// @param input  Input vector x of the last forward()
+    /// @brief Backpropagation for one sample: goes through the layers from the
+    ///        output to the input, computes each layer's deltas δ and adds this
+    ///        sample's gradients to its dW and db
+    ///        Weights and biases are not changed, that is done by learningStep()
+    /// @param input  Input vector x of the last forward(), the input of the first layer
     /// @param target Target vector t
     /// @pre forward(input) was called right before, with the same input
     /// @pre target.size() == number of neurons in the last layer
+    /// @pre The network has at least 2 layers
     void backward(const linalg::Vector &input, const linalg::Vector &target);
 
-    /// @brief Gradient descent step in every layer: W −= η · dW, b −= η · db,
-    ///        then clears dW and db for the next backward()
+    /// @brief Gradient descent step in every layer with the gradients averaged
+    ///        over the n samples since the last step: W −= (η / n) · dW,
+    ///        b −= (η / n) · db, then clears dW, db and the sample count
+    ///        for the next batch
+    ///        Does nothing if backward() was not called since the last step (n = 0),
+    ///        so calling it twice in a row does not change the network
     /// @param learningRate Learning rate η, the size of the step
     void learningStep(const double learningRate);
 
 private:
+    /// Layers in order from input to output, never empty
+    /// (backward() needs at least 2)
     std::vector<Layer> m_layers;
+
+    /// Number n of samples passed to backward() since the last learningStep(),
+    /// the accumulated gradients are averaged over it
+    std::size_t m_learningBatch = 0;
 };
 
 } // namespace nn
