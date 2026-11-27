@@ -7,7 +7,7 @@
 using actifunc::Type;
 
 /// @brief The constructor sizes potentials and outputs to the number of
-///        neurons (rows of W), all 0 before the first evaluate
+///        neurons (rows of W), all 0 before the first forward
 static void test_constructor_sizes() {
   nn::Layer layer(Type::ReLu, linalg::Matrix{{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}},
                   linalg::Vector{0.0, 0.0});
@@ -19,7 +19,7 @@ static void test_constructor_sizes() {
 
 /// @brief ξ = W · x + b, y = ReLU(ξ), and ξ is kept unchanged by the
 ///        activation
-static void test_evaluate_relu() {
+static void test_forward_relu() {
   nn::Layer layer(Type::ReLu, linalg::Matrix{{1.0, -2.0}, {3.0, 4.0}},
                   linalg::Vector{0.0, -1.0});
   layer.forward(linalg::Vector{1.0, 1.0});
@@ -31,7 +31,7 @@ static void test_evaluate_relu() {
 
 /// @brief 3 inputs and 2 neurons, which fails if W is used with rows and
 ///        columns swapped
-static void test_evaluate_non_square() {
+static void test_forward_non_square() {
   nn::Layer layer(Type::ReLu, linalg::Matrix{{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}},
                   linalg::Vector{1.0, -1.0});
   layer.forward(linalg::Vector{1.0, 2.0, 3.0});
@@ -42,7 +42,7 @@ static void test_evaluate_non_square() {
 }
 
 /// @brief Sigmoid and tanh layers apply their own activation
-static void test_evaluate_sigmoid_and_tanh() {
+static void test_forward_sigmoid_and_tanh() {
   nn::Layer sigmoid(Type::Sigmoid, linalg::Matrix{{1.0, 1.0}},
                     linalg::Vector{0.0});
   sigmoid.forward(linalg::Vector{0.0, 0.0});
@@ -55,7 +55,7 @@ static void test_evaluate_sigmoid_and_tanh() {
 }
 
 /// @brief Leaky ReLU scales a negative ξ by the default α = 0.01
-static void test_evaluate_leaky_relu() {
+static void test_forward_leaky_relu() {
   nn::Layer layer(Type::LeakyReLu, linalg::Matrix{{1.0}, {1.0}},
                   linalg::Vector{0.0, 4.0});
   layer.forward(linalg::Vector{-2.0});
@@ -64,7 +64,7 @@ static void test_evaluate_leaky_relu() {
 }
 
 /// @brief Softmax turns ξ = [0, ln 3] into [1/4, 3/4], which sums to 1
-static void test_evaluate_softmax() {
+static void test_forward_softmax() {
   nn::Layer layer(Type::Softmax, linalg::Matrix{{0.0}, {0.0}},
                   linalg::Vector{0.0, std::log(3.0)});
   layer.forward(linalg::Vector{1.0});
@@ -73,9 +73,9 @@ static void test_evaluate_softmax() {
   CHECK_NEAR(layer.outputs()[0] + layer.outputs()[1], 1.0);
 }
 
-/// @brief A second evaluate overwrites the first: the result depends only on
+/// @brief A second forward overwrites the first: the result depends only on
 ///        the new input
-static void test_evaluate_twice() {
+static void test_forward_twice() {
   nn::Layer layer(Type::ReLu, linalg::Matrix{{1.0, -2.0}, {3.0, 4.0}},
                   linalg::Vector{0.0, -1.0});
   layer.forward(linalg::Vector{1.0, 1.0});
@@ -88,7 +88,7 @@ static void test_evaluate_twice() {
 
 /// @brief Hidden layer 784 → 128 with ReLU: rows of W are alternately all 1
 ///        and all −1, x[i] = 1/784, so ξ is 1 or −1 and y is 1 or 0
-static void test_evaluate_large_hidden_layer() {
+static void test_forward_large_hidden_layer() {
   linalg::Matrix w(128, 784, 0.0);
   for (std::size_t row = 0; row < w.rows(); ++row) {
     for (std::size_t column = 0; column < w.cols(); ++column) {
@@ -98,7 +98,7 @@ static void test_evaluate_large_hidden_layer() {
   nn::Layer layer(Type::ReLu, w, linalg::Vector(128, 0.0));
   const linalg::Vector x(784, 1.0 / 784.0);
 
-  test::benchmark("Layer evaluate 784 -> 128 (ReLU)", 200,
+  test::benchmark("Layer forward 784 -> 128 (ReLU)", 200,
                   [&] { layer.forward(x); });
 
   std::size_t wrong = 0;
@@ -113,7 +113,7 @@ static void test_evaluate_large_hidden_layer() {
 
 /// @brief Output layer 128 → 10 with Softmax: W(row, ·) = row / 128 and
 ///        x = all 1 give ξ = [0, 1, …, 9], so y[row] = e^row / Σ e^j
-static void test_evaluate_large_output_layer() {
+static void test_forward_large_output_layer() {
   linalg::Matrix w(10, 128, 0.0);
   for (std::size_t row = 0; row < w.rows(); ++row) {
     for (std::size_t column = 0; column < w.cols(); ++column) {
@@ -123,7 +123,7 @@ static void test_evaluate_large_output_layer() {
   nn::Layer layer(Type::Softmax, w, linalg::Vector(10, 0.0));
   const linalg::Vector x(128, 1.0);
 
-  test::benchmark("Layer evaluate 128 -> 10 (Softmax)", 2000,
+  test::benchmark("Layer forward 128 -> 10 (Softmax)", 2000,
                   [&] { layer.forward(x); });
 
   double sum = 0.0;
@@ -137,13 +137,13 @@ static void test_evaluate_large_output_layer() {
 
 int main() {
   RUN(test_constructor_sizes);
-  RUN(test_evaluate_relu);
-  RUN(test_evaluate_non_square);
-  RUN(test_evaluate_sigmoid_and_tanh);
-  RUN(test_evaluate_leaky_relu);
-  RUN(test_evaluate_softmax);
-  RUN(test_evaluate_twice);
-  RUN(test_evaluate_large_hidden_layer);
-  RUN(test_evaluate_large_output_layer);
+  RUN(test_forward_relu);
+  RUN(test_forward_non_square);
+  RUN(test_forward_sigmoid_and_tanh);
+  RUN(test_forward_leaky_relu);
+  RUN(test_forward_softmax);
+  RUN(test_forward_twice);
+  RUN(test_forward_large_hidden_layer);
+  RUN(test_forward_large_output_layer);
   return test::summary();
 }
