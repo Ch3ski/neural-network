@@ -35,7 +35,7 @@ void Tanh(const linalg::Vector &potentials, linalg::Vector &outputs)
 void TanhDerivative(const linalg::Vector &outputs, linalg::Vector &derivatives)
 {
     derivatives.apply(outputs, [](double y) {
-        return 1.0 - std::pow(y, 2);
+        return 1.0 - y * y;
     });
 }
 
@@ -46,9 +46,9 @@ void ReLu(const linalg::Vector &potentials, linalg::Vector &outputs)
     });
 }
 
-void ReLuDerivative(const linalg::Vector &output, linalg::Vector &derivatives)
+void ReLuDerivative(const linalg::Vector &outputs, linalg::Vector &derivatives)
 {
-    derivatives.apply(output, [](double y) {
+    derivatives.apply(outputs, [](double y) {
         return y > 0.0 ? 1.0 : 0.0;
     });
 }
