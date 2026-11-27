@@ -54,7 +54,7 @@ private:
 
     /// Number n of samples passed to backward() since the last learningStep(),
     /// the accumulated gradients are averaged over it
-    std::size_t m_learningBatch = 0;
+    std::size_t m_learningSamples = 0;
 };
 
 } // namespace nn

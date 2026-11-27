@@ -69,9 +69,9 @@ public:
     ///        W −= (η / n) · dW and b −= (η / n) · db, then resets dW and db to 0
     ///        for the next batch
     ///        The layer does not know n, the caller passes the already divided rate
-    /// @param learningRate Batch learning rate η / n: the learning rate η divided by
-    ///                     the number n of samples accumulated since the last step
-    void learningStep(const double learningRate);
+    /// @param batchLearningRate Batch learning rate η / n: the learning rate η divided by
+    ///                          the number n of samples accumulated since the last step
+    void learningStep(const double batchLearningRate);
 
 private:
     /// @brief Shared end of both backward() overloads: multiplies m_deltas,

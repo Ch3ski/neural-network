@@ -29,16 +29,16 @@ void Network::forward(const linalg::Vector &input)
 
 void Network::backward(const linalg::Vector &input, const linalg::Vector &target)
 {
-    assert(target.size() == output().size() && "Network backward: target size differs from the number of output neurons");
+    assert(target.size() == output().size() &&
+           "Network backward: target size differs from the number of output neurons");
 
-    // A single layer is the output layer and gets the network input directly
     if (m_layers.size() == 1) {
         m_layers[0].backward(target, input);
-        ++m_learningBatch;
+        ++m_learningSamples;
         return;
     }
 
-    std::size_t last = m_layers.size() - 1;
+    const std::size_t last = m_layers.size() - 1;
     m_layers[last].backward(target, m_layers[last - 1].outputs());
 
     const Layer *upperLayer = &m_layers[last];
@@ -48,20 +48,20 @@ void Network::backward(const linalg::Vector &input, const linalg::Vector &target
     }
 
     m_layers[0].backward(*upperLayer, input);
-    ++m_learningBatch;
+    ++m_learningSamples;
 }
 
 void Network::learningStep(const double learningRate)
 {
-    if (m_learningBatch == 0) {
+    if (m_learningSamples == 0) {
         return;
     }
 
-    const double batchLearningRate = learningRate / m_learningBatch;
+    const double batchLearningRate = learningRate / m_learningSamples;
     for (Layer &layer : m_layers) {
         layer.learningStep(batchLearningRate);
     }
-    m_learningBatch = 0;
+    m_learningSamples = 0;
 }
 
 } // namespace nn
