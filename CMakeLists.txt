@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 3.21.0)
-message(NOTICE "Here ${CMAKE_OSX_SYSROOT}")
 
 project(PV021-Neural-Networks CXX)
 
