@@ -36,6 +36,8 @@ void Layer::forward(const linalg::Vector &input)
 
 void Layer::backward(const linalg::Vector &target, const linalg::Vector &input)
 {
+    assert(target.size() == m_outputs.size() && "Layer backward: target dont have same size as output vector");
+
     m_deltas = m_outputs;
     m_deltas -= target;
     updateGradients(input);
@@ -43,9 +45,10 @@ void Layer::backward(const linalg::Vector &target, const linalg::Vector &input)
 
 void Layer::backward(const Layer &upperLayer, const linalg::Vector &input)
 {
-    assert(m_activationType != actifunc::Type::Softmax && "Layer backward: activation function of hidden layer can't be softmax");
+    assert(m_activationType != actifunc::Type::Softmax &&
+           "Layer backward: activation function of hidden layer can't be softmax");
 
-    linalg::MultiplyTranpose(upperLayer.weights(), upperLayer.deltas(), m_deltas);
+    linalg::MultiplyTranspose(upperLayer.weights(), upperLayer.deltas(), m_deltas);
     updateGradients(input);
 }
 

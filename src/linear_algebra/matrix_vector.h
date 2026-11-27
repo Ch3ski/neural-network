@@ -37,16 +37,20 @@ inline void Multiply(const Matrix &matrix, const Vector &vector, Vector &out)
 /// @param vector Vector δ, size rows
 /// @param out    Vector the result is written into, size cols
 /// @pre matrix.rows() == vector.size() and matrix.cols() == out.size()
-inline void MultiplyTranpose(const Matrix &matrix, const Vector &vector, Vector &out)
+inline void MultiplyTranspose(const Matrix &matrix, const Vector &vector, Vector &out)
 {
-    assert(matrix.rows() == vector.size() && "MultiplyTranpose: matrix rows differ from vector size");
-    assert(matrix.cols() == out.size() && "MultiplyTranpose: matrix cols differ from out size");
-    assert(&vector != &out && "MultiplyTranpose: out must not be the input vector");
+    assert(matrix.rows() == vector.size() && "MultiplyTranspose: matrix rows differ from vector size");
+    assert(matrix.cols() == out.size() && "MultiplyTranspose: matrix cols differ from out size");
+    assert(&vector != &out && "MultiplyTranspose: out must not be the input vector");
 
-    for (std::size_t column = 0; column < matrix.cols(); ++column) {
-        out[column] = 0.0;
-        for (std::size_t row = 0; row < matrix.rows(); ++row) {
-            out[column] += matrix(row, column) * vector[row];
+    out.reset();
+
+    // Row-major: walking along a row reads memory in order, so the rows are the
+    // outer loop and each row adds its share vector[row] · W(row, ·) to out
+    for (std::size_t row = 0; row < matrix.rows(); ++row) {
+        const double factor = vector[row];
+        for (std::size_t column = 0; column < matrix.cols(); ++column) {
+            out[column] += matrix(row, column) * factor;
         }
     }
 }
@@ -59,8 +63,8 @@ inline void MultiplyTranpose(const Matrix &matrix, const Vector &vector, Vector 
 /// @pre out.rows() == v1.size() and out.cols() == v2.size()
 inline void AddOuterProduct(const Vector &v1, const Vector &v2, Matrix &out)
 {
-    assert(out.rows() == v1.size() && "outerProduct: Matrix rows differ from v1 size");
-    assert(out.cols() == v2.size() && "outerProduct: Matrix cols differ from v2 size");
+    assert(out.rows() == v1.size() && "AddOuterProduct: matrix rows differ from v1 size");
+    assert(out.cols() == v2.size() && "AddOuterProduct: matrix cols differ from v2 size");
 
     for (std::size_t i = 0; i < out.rows(); ++i) {
         for (std::size_t j = 0; j < out.cols(); ++j) {
@@ -96,7 +100,8 @@ inline void ApplyMove(Vector &point, const Vector &move, const double scale)
 /// @pre point.rows() == move.rows() and point.cols() == move.cols()
 inline void ApplyMove(Matrix &point, const Matrix &move, const double scale)
 {
-    assert(point.size() == move.size() && "ApplyMove: matrix point and move need to have same size");
+    assert(point.rows() == move.rows() && "ApplyMove: matrix point and move need to have same rows");
+    assert(point.cols() == move.cols() && "ApplyMove: matrix point and move need to have same columns");
 
     for (std::size_t i = 0; i < point.size(); ++i) {
         point(i) += move(i) * scale;
