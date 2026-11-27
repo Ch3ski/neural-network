@@ -49,7 +49,8 @@ void Softmax(const linalg::Vector &potentials, linalg::Vector &outputs);
 /// Applies the activation function of the given type: outputs = σ(potentials)
 void Apply(Type type, const linalg::Vector &potentials, linalg::Vector &outputs);
 
-/// σ′(ξ) of one neuron from its output y = σ(ξ)
+/// Computes the derivative of the given type for every neuron:
+/// derivatives = σ′(ξ), computed from the outputs y = σ(ξ)
 /// Softmax has no σ′ per neuron and asserts
 void Derivative(Type type, const linalg::Vector &outputs, linalg::Vector &derivatives);
 

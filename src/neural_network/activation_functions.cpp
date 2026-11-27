@@ -26,7 +26,7 @@ void SigmoidDerivative(const linalg::Vector &outputs, linalg::Vector &derivative
 
 void Tanh(const linalg::Vector &potentials, linalg::Vector &outputs)
 {
-    // std::tanh is overloaded (float, double, ...), so it is wrapper
+    // std::tanh is overloaded (float, double, ...), so it is wrapped in a lambda
     outputs.apply(potentials, [](double x) {
         return std::tanh(x);
     });
