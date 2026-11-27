@@ -19,6 +19,11 @@ public:
     /// @pre bias.size() == weights.rows()
     explicit Layer(actifunc::Type activationType, linalg::Matrix weights, linalg::Vector bias);
 
+    /// @brief Returns the weight matrix W, read-only
+    ///        The layer below uses it to compute its own error
+    /// @return Const reference to the weights, no copy
+    const linalg::Matrix &weights() const;
+
     /// @brief Returns the inner potentials ξ = W · x + b of the last forward pass, read-only
     /// @return Const reference to the potentials, no copy
     const linalg::Vector &potentials() const;
@@ -27,8 +32,9 @@ public:
     /// @return Const reference to the outputs, no copy
     const linalg::Vector &outputs() const;
 
-    /// @brief
-    /// @return
+    /// @brief Returns the deltas δ = ∂E/∂ξ of the last backward pass, read-only
+    ///        The layer below uses them to compute its own error
+    /// @return Const reference to the deltas, no copy
     const linalg::Vector &deltas() const;
 
     /// @brief Computes ξ = W · x + b and y = σ(ξ) for one input
@@ -37,27 +43,76 @@ public:
     /// @pre input.size() == number of columns of W
     void forward(const linalg::Vector &input);
 
-    void backward(const linalg::Vector &input);
+    /// @brief Backward pass of the output layer for one sample: computes the
+    ///        deltas δ from the target and adds this sample's gradients to dW and db
+    ///        Weights and biases are not changed, that is done by the learning step
+    ///        The loss is implied by the activation: softmax means cross-entropy,
+    ///        where δ = y − t, any other activation means MSE, where δ = (y − t) ⊙ σ′
+    /// @param target Target vector t
+    /// @param input  Input vector x of this layer in the last forward pass:
+    ///               the outputs of the layer below, or the network input
+    /// @pre forward() was called right before for the same sample
+    /// @pre target.size() == number of neurons
+    void backward(const linalg::Vector &target, const linalg::Vector &input);
 
-    void computeDeltas(const linalg::Vector &target);
+    /// @brief Backward pass of a hidden layer for one sample: computes the
+    ///        deltas δ from the layer above and adds this sample's gradients to dW and db
+    ///        Weights and biases are not changed, that is done by the learning step
+    /// @param upperLayer The next layer towards the output, its backward() already done
+    /// @param input      Input vector x of this layer in the last forward pass:
+    ///                   the outputs of the layer below, or the network input
+    /// @pre forward() was called right before for the same sample
+    /// @pre The activation is not softmax, softmax is only allowed in the output layer
+    void backward(const Layer &upperLayer, const linalg::Vector &input);
+
+    /// @brief Gradient descent step with the gradients averaged over the batch:
+    ///        W −= (η / n) · dW and b −= (η / n) · db, then resets dW and db to 0
+    ///        for the next batch
+    ///        The layer does not know n, the caller passes the already divided rate
+    /// @param learningRate Batch learning rate η / n: the learning rate η divided by
+    ///                     the number n of samples accumulated since the last step
+    void learningStep(const double learningRate);
 
 private:
+    /// @brief Shared end of both backward() overloads: multiplies m_deltas,
+    ///        which holds the error ∂E/∂y of each output, element-wise by σ′
+    ///        to get δ, then adds this sample's δ · xᵀ to dW and δ to db
+    ///        For softmax σ′ is skipped: softmax is only used in the output layer
+    ///        with cross-entropy, where m_deltas = y − t already is δ
+    ///        (softmax has no σ′ per neuron, so it could not be applied anyway)
+    /// @param input Input vector x of this layer in the last forward pass
+    /// @pre input.size() == number of columns of W
+    void updateGradients(const linalg::Vector &input);
+
     /// Activation function type for σ and derivative σ′
     actifunc::Type m_activationType;
 
-    /// Weight matrix W, size (neurons in this layer) × (inputs to this layer).
+    /// Weight matrix W, size (neurons in this layer) × (inputs to this layer)
     linalg::Matrix m_weights;
-    /// Bias vector b, one value per neuron in this layer.
+    /// Weight gradient ∂E/∂W, the same size as W (neurons × inputs)
+    linalg::Matrix m_gradientWeight;
+
+    /// Bias vector b, one value per neuron in this layer
     linalg::Vector m_bias;
+    /// Bias gradient ∂E/∂b, one value per neuron in this layer
+    linalg::Vector m_gradientBias;
 
-    /// Inner potentials ξ = W · x + b from the last forward pass, one per neuron.
+    /// Inner potentials ξ = W · x + b from the last forward pass, one per neuron
     linalg::Vector m_potentials;
-    /// Outputs y = σ(ξ) from the last forward pass, one per neuron.
+    /// Outputs y = σ(ξ) from the last forward pass, one per neuron
     linalg::Vector m_outputs;
+    /// Derivatives σ′(ξ) of the last backward pass, one per neuron, computed from m_outputs
+    /// Kept as a member so backward() does not allocate a new vector for every sample
+    linalg::Vector m_outputDerivative;
 
-    /// Delta derivation of the each neuron in layer
+    /// Deltas δ = ∂E/∂ξ from the last backward pass, one per neuron
     linalg::Vector m_deltas;
 };
+
+inline const linalg::Matrix &Layer::weights() const
+{
+    return m_weights;
+}
 
 inline const linalg::Vector &Layer::potentials() const
 {

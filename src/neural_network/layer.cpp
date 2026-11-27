@@ -1,6 +1,9 @@
 #include "neural_network/layer.h"
 
+#include "linear_algebra/matrix.h"
 #include "linear_algebra/matrix_vector.h"
+#include "linear_algebra/vector.h"
+#include "neural_network/activation_functions.h"
 
 #include <cassert>
 #include <utility>
@@ -11,9 +14,13 @@ namespace nn
 Layer::Layer(actifunc::Type activationType, linalg::Matrix weights, linalg::Vector bias)
     : m_activationType{activationType}
     , m_weights(std::move(weights))
+    , m_gradientWeight(m_weights.rows(), m_weights.cols(), 0.0)
     , m_bias(std::move(bias))
+    , m_gradientBias(m_bias.size(), 0.0)
     , m_potentials(m_weights.rows(), 0.0)
     , m_outputs(m_weights.rows(), 0.0)
+    , m_outputDerivative(m_weights.rows(), 0.0)
+    , m_deltas(m_weights.rows(), 0.0)
 {
     assert(m_bias.size() == m_weights.rows() && "Layer: bias size differs from the number of neurons");
 }
@@ -27,15 +34,39 @@ void Layer::forward(const linalg::Vector &input)
     actifunc::Apply(m_activationType, m_potentials, m_outputs);
 }
 
-void Layer::backward(const linalg::Vector &input)
+void Layer::backward(const linalg::Vector &target, const linalg::Vector &input)
 {
+    m_deltas = m_outputs;
+    m_deltas -= target;
+    updateGradients(input);
 }
 
-void Layer::computeDeltas(const linalg::Vector &target)
+void Layer::backward(const Layer &upperLayer, const linalg::Vector &input)
 {
-    assert(target.size() == m_outputs.size() && "Layer: target size differs from the output size");
+    assert(m_activationType != actifunc::Type::Softmax && "Layer backward: activation function of hidden layer can't be softmax");
 
-    m_deltas = m_outputs -= target;
+    linalg::MultiplyTranpose(upperLayer.weights(), upperLayer.deltas(), m_deltas);
+    updateGradients(input);
+}
+
+void Layer::learningStep(const double batchLearningRate)
+{
+    linalg::ApplyMove(m_bias, m_gradientBias, -batchLearningRate);
+    linalg::ApplyMove(m_weights, m_gradientWeight, -batchLearningRate);
+
+    m_gradientBias.reset();
+    m_gradientWeight.reset();
+}
+
+void Layer::updateGradients(const linalg::Vector &input)
+{
+    if (m_activationType != actifunc::Type::Softmax) {
+        actifunc::Derivative(m_activationType, m_outputs, m_outputDerivative);
+        m_deltas.hadamardProduct(m_outputDerivative);
+    }
+
+    linalg::AddOuterProduct(m_deltas, input, m_gradientWeight);
+    m_gradientBias += m_deltas;
 }
 
 } // namespace nn
