@@ -30,7 +30,11 @@ void Network::forward(const linalg::Vector &input)
 void Network::backward(const linalg::Vector &input, const linalg::Vector &target)
 {
     assert(target.size() == output().size() && "Network backward: target size differs from the number of output neurons");
-    if (m_layers.size() < 2) {
+
+    // A single layer is the output layer and gets the network input directly
+    if (m_layers.size() == 1) {
+        m_layers[0].backward(target, input);
+        ++m_learningBatch;
         return;
     }
 
