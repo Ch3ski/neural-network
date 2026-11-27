@@ -51,6 +51,6 @@ void Apply(Type type, const linalg::Vector &potentials, linalg::Vector &outputs)
 
 /// σ′(ξ) of one neuron from its output y = σ(ξ)
 /// Softmax has no σ′ per neuron and asserts
-double Derivative(Type type, const double output);
+void Derivative(Type type, const linalg::Vector &outputs, linalg::Vector &derivatives);
 
 } // namespace actifunc

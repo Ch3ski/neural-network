@@ -1,9 +1,11 @@
 #include "neural_network/activation_functions.h"
+#include "linear_algebra/vector.h"
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <ranges>
 
 namespace actifunc
 {
@@ -115,29 +117,31 @@ void Apply(Type type, const linalg::Vector &potentials, linalg::Vector &outputs)
     assert(false && "Apply: unknown activation type");
 }
 
-double Derivative(Type type, const double output)
+void Derivative(Type type, const linalg::Vector &outputs, linalg::Vector &derivatives)
 {
     switch (type) {
     case Type::Sigmoid:
-        return output * (1.0 - output);
+        SigmoidDerivative(outputs, derivatives);
+        return;
 
     case Type::Tanh:
-        return 1.0 - output * output;
+        TanhDerivative(outputs, derivatives);
+        return;
 
     case Type::ReLu:
-        return output > 0.0 ? 1.0 : 0.0;
+        ReLuDerivative(outputs, derivatives);
+        return;
 
     case Type::LeakyReLu:
-        // Same α as the default of LeakyReLu
-        return output > 0.0 ? 1.0 : 0.01;
+        LeakyReLuDerivative(outputs, derivatives);
+        return;
 
     case Type::Softmax:
         assert(false && "Derivative: Softmax has no derivative per neuron");
-        return 0.0;
+        return;
     }
 
     assert(false && "Derivative: unknown activation type");
-    return 0.0;
 }
 
 } // namespace actifunc
