@@ -22,6 +22,11 @@ public:
     /// @return Const reference to the outputs, no copy
     const linalg::Vector &output() const;
 
+    /// @brief Returns the layers in order from input to output, read-only,
+    ///        e.g. for tests that check the deltas and weights of each layer
+    /// @return Const reference to the layers, no copy
+    const std::vector<Layer> &layers() const;
+
     /// @brief Evaluates all layers in order: the first gets input, every next
     ///        one gets the outputs of the previous one
     ///        Read the result with output()
@@ -56,5 +61,10 @@ private:
     /// the accumulated gradients are averaged over it
     std::size_t m_learningSamples = 0;
 };
+
+inline const std::vector<Layer> &Network::layers() const
+{
+    return m_layers;
+}
 
 } // namespace nn
