@@ -6,6 +6,9 @@
 #include "neural_network/activation_functions.h"
 
 #include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <random>
 #include <utility>
 
 namespace nn
@@ -23,6 +26,22 @@ Layer::Layer(actifunc::Type activationType, linalg::Matrix weights, linalg::Vect
     , m_deltas(m_weights.rows(), 0.0)
 {
     assert(m_bias.size() == m_weights.rows() && "Layer: bias size differs from the number of neurons");
+}
+
+Layer::Layer(std::mt19937 &randomGenerator, actifunc::Type activationType, std::size_t inputs, std::size_t neurons)
+    : Layer(activationType, linalg::Matrix(neurons, inputs, 0.0), linalg::Vector(neurons, 0.0))
+{
+    assert(inputs > 0 && neurons > 0 && "Layer: needs at least one input and one neuron");
+
+    const bool reluLike = activationType == actifunc::Type::ReLu || activationType == actifunc::Type::LeakyReLu;
+    const auto fanIn = static_cast<double>(inputs);
+    const auto fanOut = static_cast<double>(neurons);
+    const double variance = reluLike ? 2.0 / fanIn : 2.0 / (fanIn + fanOut);
+
+    std::normal_distribution<double> distribution(0.0, std::sqrt(variance));
+    for (std::size_t i = 0; i < m_weights.size(); ++i) {
+        m_weights(i) = distribution(randomGenerator);
+    }
 }
 
 void Layer::forward(const linalg::Vector &input)

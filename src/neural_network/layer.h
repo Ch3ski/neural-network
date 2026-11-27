@@ -4,6 +4,9 @@
 #include "linear_algebra/matrix.h"
 #include "linear_algebra/vector.h"
 
+#include <cstddef>
+#include <random>
+
 namespace nn
 {
 
@@ -18,6 +21,18 @@ public:
     /// @param bias           Bias vector b, size neurons
     /// @pre bias.size() == weights.rows()
     explicit Layer(actifunc::Type activationType, linalg::Matrix weights, linalg::Vector bias);
+
+    /// @brief Creates a layer with random weights and zero biases, for training
+    ///        Weights are drawn from a normal distribution with mean 0 whose variance
+    ///        depends on the activation: He, 2 / inputs, for ReLU and leaky ReLU,
+    ///        Xavier (Glorot), 2 / (inputs + neurons), for all others
+    /// @param randomGenerator Generator shared by all layers, taken by reference so
+    ///                        every layer continues its sequence instead of repeating it
+    /// @param activationType  Activation function σ of every neuron
+    /// @param inputs          Number of inputs, the columns of W (fan-in)
+    /// @param neurons         Number of neurons, the rows of W (fan-out)
+    /// @pre inputs > 0 and neurons > 0
+    Layer(std::mt19937 &randomGenerator, actifunc::Type activationType, std::size_t inputs, std::size_t neurons);
 
     /// @brief Returns the weight matrix W, read-only
     ///        The layer below uses it to compute its own error
