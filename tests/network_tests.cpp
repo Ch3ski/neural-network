@@ -17,9 +17,9 @@ static void test_evaluate_passes_outputs() {
   nn::Layer second(Type::ReLu, linalg::Matrix{{1.0, 1.0}}, linalg::Vector{0.0});
   nn::Network network(std::vector<nn::Layer>{first, second});
 
-  network.evaluate(linalg::Vector{1.0, 1.0});
-  CHECK(network.outputs().size() == 1);
-  CHECK_NEAR(network.outputs()[0], 6.0); // 0 + 6, it would be 5 with ξ
+  network.forward(linalg::Vector{1.0, 1.0});
+  CHECK(network.output().size() == 1);
+  CHECK_NEAR(network.output()[0], 6.0); // 0 + 6, it would be 5 with ξ
 }
 
 /// @brief Hand-set XOR network, sigmoid everywhere, 2 → 2 → 1:
@@ -32,14 +32,14 @@ static void test_evaluate_xor() {
   nn::Network network(std::vector<nn::Layer>{hidden, output});
 
   // σ(±10) is 1e-4 or less away from 0 or 1
-  network.evaluate(linalg::Vector{0.0, 0.0});
-  CHECK(std::abs(network.outputs()[0] - 0.0) < 1e-4);
-  network.evaluate(linalg::Vector{0.0, 1.0});
-  CHECK(std::abs(network.outputs()[0] - 1.0) < 1e-4);
-  network.evaluate(linalg::Vector{1.0, 0.0});
-  CHECK(std::abs(network.outputs()[0] - 1.0) < 1e-4);
-  network.evaluate(linalg::Vector{1.0, 1.0});
-  CHECK(std::abs(network.outputs()[0] - 0.0) < 1e-4);
+  network.forward(linalg::Vector{0.0, 0.0});
+  CHECK(std::abs(network.output()[0] - 0.0) < 1e-4);
+  network.forward(linalg::Vector{0.0, 1.0});
+  CHECK(std::abs(network.output()[0] - 1.0) < 1e-4);
+  network.forward(linalg::Vector{1.0, 0.0});
+  CHECK(std::abs(network.output()[0] - 1.0) < 1e-4);
+  network.forward(linalg::Vector{1.0, 1.0});
+  CHECK(std::abs(network.output()[0] - 0.0) < 1e-4);
 }
 
 /// @brief Real topology 784 → 128 → 10: hidden W = 1/784 everywhere, so with
@@ -59,15 +59,14 @@ static void test_evaluate_large_network() {
   const linalg::Vector x(784, 1.0);
 
   test::benchmark("Network evaluate 784 -> 128 -> 10", 200,
-                  [&] { network.evaluate(x); });
+                  [&] { network.forward(x); });
 
   double sum = 0.0;
   for (std::size_t j = 0; j < 10; ++j) {
     sum += std::exp(static_cast<double>(j));
   }
   for (std::size_t row = 0; row < 10; ++row) {
-    CHECK_NEAR(network.outputs()[row],
-               std::exp(static_cast<double>(row)) / sum);
+    CHECK_NEAR(network.output()[row], std::exp(static_cast<double>(row)) / sum);
   }
 }
 
@@ -90,11 +89,11 @@ static nn::Network learning_network() {
 ///                 W2 = [[2, 0.8], [1, −1.3]],     b2 = [−2.95, 5.95]
 ///        so now y1 = [0, 6.225] and ξ2 = [2.03, −2.1425]
 static void check_after_one_step(nn::Network &network) {
-  network.evaluate(linalg::Vector{1.0, 1.0});
+  network.forward(linalg::Vector{1.0, 1.0});
   // Softmax of two values: y0 = 1 / (1 + e^(ξ2[1] − ξ2[0]))
   const double expected = 1.0 / (1.0 + std::exp(-2.1425 - 2.03));
-  CHECK_NEAR(network.outputs()[0], expected); // 0.5 before, moved toward t
-  CHECK_NEAR(network.outputs()[1], 1.0 - expected);
+  CHECK_NEAR(network.output()[0], expected); // 0.5 before, moved toward t
+  CHECK_NEAR(network.output()[1], 1.0 - expected);
 }
 
 /// @brief One sample, one update
@@ -103,12 +102,12 @@ static void test_learning_step() {
   const linalg::Vector x{1.0, 1.0};
   const linalg::Vector t{1.0, 0.0};
 
-  network.evaluate(x);
-  CHECK_NEAR(network.outputs()[0], 0.5);
-  CHECK_NEAR(network.outputs()[1], 0.5);
+  network.forward(x);
+  CHECK_NEAR(network.output()[0], 0.5);
+  CHECK_NEAR(network.output()[1], 0.5);
 
   network.backward(x, t);
-  network.update(0.1);
+  network.learningStep(0.1);
   check_after_one_step(network);
 }
 
@@ -119,10 +118,10 @@ static void test_update_clears_gradients() {
   const linalg::Vector x{1.0, 1.0};
   const linalg::Vector t{1.0, 0.0};
 
-  network.evaluate(x);
+  network.forward(x);
   network.backward(x, t);
-  network.update(0.1);
-  network.update(0.1);
+  network.learningStep(0.1);
+  network.learningStep(0.1);
   check_after_one_step(network);
 }
 
