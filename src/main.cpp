@@ -33,6 +33,8 @@ static double SecondsSince(std::chrono::steady_clock::time_point start)
 
 int main()
 {
+    // Fixed-point output for every number printed below, set once here
+    std::cout << std::fixed;
     std::mt19937 gen(c_seed);
 
     const nn::NetworkDescription desc{
@@ -52,12 +54,12 @@ int main()
         targets = training::TargetsFromLabels(trainDataset.labels);
         split = training::SplitIndices(trainDataset.images.size(), c_validationSize, gen);
 
-        std::cout << "Loaded " << trainDataset.images.size() << " images in " << std::fixed << std::setprecision(2)
+        std::cout << "Loaded " << trainDataset.images.size() << " images in " << std::setprecision(2)
                   << SecondsSince(loadStart) << " s, training on " << split.train.size() << ", validating on "
                   << split.validation.size() << '\n';
 
     } catch (const std::runtime_error &err) {
-        std::cerr << "Error while loading the dataset: " << err.what() << '\n';
+        std::cerr << "Error while preparing the data: " << err.what() << '\n';
         return EXIT_FAILURE;
     }
 
