@@ -27,6 +27,8 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
 
 add_executable(network
     # Headers
+    src/data/csv_parser.h
+
     src/neural_network/layer.h
     src/neural_network/network.h
     src/neural_network/activation_functions.h
@@ -37,7 +39,9 @@ add_executable(network
 
     # Sources
     src/main.cpp
-    
+
+    src/data/csv_parser.cpp
+
     src/neural_network/layer.cpp
     src/neural_network/network.cpp
     src/neural_network/activation_functions.cpp

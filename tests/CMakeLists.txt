@@ -40,3 +40,11 @@ add_executable(xor_tests
 )
 target_include_directories(xor_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME xor_tests COMMAND xor_tests)
+
+# Writes small fixture CSV files into a temporary folder and reads them back
+add_executable(csv_parser_tests
+    csv_parser_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/data/csv_parser.cpp
+)
+target_include_directories(csv_parser_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME csv_parser_tests COMMAND csv_parser_tests)
