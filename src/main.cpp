@@ -113,8 +113,6 @@ int main()
     std::cout << "Predicted and wrote " << trainPredictions.size() << " training and " << testPredictions.size()
               << " test predictions in " << std::setprecision(1) << SecondsSince(predictionStart) << " s" << '\n';
 
-    // Everything after compiling: loading, training, predicting and writing;
-    // the 10 minute limit on Aura also includes the compilation in run.sh
     std::cout << "Total time " << std::setprecision(1) << SecondsSince(programStart) << " s" << '\n';
     return EXIT_SUCCESS;
 }
