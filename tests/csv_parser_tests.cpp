@@ -198,6 +198,41 @@ static void test_result_vector() {
   }
 }
 
+/// @brief Written predictions read back with ReadLabels give the same digits,
+///        so the file has the format of the label files
+static void test_write_predictions_round_trip() {
+  const std::string path = (c_fixtureDir / "predictions.csv").string();
+  const std::vector<std::size_t> predictions{0, 9, 3, 3, 7};
+
+  csv::WritePredictions(path, predictions);
+  CHECK(csv::ReadLabels(path) == predictions);
+}
+
+/// @brief Writing replaces an existing file, it does not append to it
+static void test_write_predictions_replaces_file() {
+  const std::string path = write_fixture("replaced.csv", "1\n2\n3\n4\n");
+
+  const std::vector<std::size_t> predictions{5, 6};
+  csv::WritePredictions(path, predictions);
+  CHECK(csv::ReadLabels(path) == predictions);
+}
+
+/// @brief No predictions give an empty file
+static void test_write_predictions_empty() {
+  const std::string path = (c_fixtureDir / "empty_predictions.csv").string();
+
+  csv::WritePredictions(path, {});
+  CHECK(std::filesystem::file_size(path) == 0);
+}
+
+/// @brief A path in a folder that does not exist is reported
+static void test_write_predictions_missing_folder() {
+  const std::string path =
+      (c_fixtureDir / "no_such_folder" / "predictions.csv").string();
+  check_error([&] { csv::WritePredictions(path, {1}); },
+              "Cannot write: " + path);
+}
+
 int main() {
   std::filesystem::create_directories(c_fixtureDir);
 
@@ -212,6 +247,10 @@ int main() {
   RUN(test_load_dataset);
   RUN(test_load_dataset_count_mismatch);
   RUN(test_result_vector);
+  RUN(test_write_predictions_round_trip);
+  RUN(test_write_predictions_replaces_file);
+  RUN(test_write_predictions_empty);
+  RUN(test_write_predictions_missing_folder);
 
   std::filesystem::remove_all(c_fixtureDir);
   return test::summary();

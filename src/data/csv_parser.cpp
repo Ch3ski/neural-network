@@ -13,9 +13,6 @@
 namespace csv
 {
 
-namespace
-{
-
 /// @brief Creates the exception for bad input, with the place of the error
 /// @param path       File that contains the error
 /// @param lineNumber Line of the error, counted from 1
@@ -110,8 +107,6 @@ std::size_t ParseLabelLine(const std::string &line, const std::string &path, std
     return static_cast<std::size_t>(value);
 }
 
-} // namespace
-
 std::vector<linalg::Vector> ReadImages(const std::string &path)
 {
     std::ifstream file = OpenFile(path);
@@ -159,9 +154,28 @@ Dataset LoadDataset(const std::string &vectorsPath, const std::string &labelsPat
     return dataset;
 }
 
+void WritePredictions(const std::string &path, const std::vector<std::size_t> &predictions)
+{
+    std::ofstream file(path);
+    if (!file.is_open()) {
+        throw std::runtime_error("Cannot write: " + path);
+    }
+
+    for (const std::size_t prediction : predictions) {
+        file << prediction << '\n';
+    }
+
+    // A failed write (e.g. a full disk) does not throw by itself, it only sets
+    // the stream state, so check it once after everything is written out
+    file.flush();
+    if (!file) {
+        throw std::runtime_error("Writing to " + path + " failed.");
+    }
+}
+
 linalg::Vector ResultVector(std::size_t label)
 {
-    assert(label < c_classCount && "OneHot: label is not a valid class");
+    assert(label < c_classCount && "ResultVector: label is not a valid class");
 
     linalg::Vector target(c_classCount, 0.0);
     target[label] = 1.0;

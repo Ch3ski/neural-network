@@ -44,6 +44,7 @@ int main()
             nn::LayerSpec{.activation = actifunc::Type::Softmax, .neurons = csv::c_classCount}}};
     nn::Network network(gen, desc);
 
+    /** TRAINING **/
     csv::Dataset trainDataset;
     std::vector<linalg::Vector> targets;
     training::Split split;
@@ -54,7 +55,7 @@ int main()
         targets = training::TargetsFromLabels(trainDataset.labels);
         split = training::SplitIndices(trainDataset.images.size(), c_validationSize, gen);
 
-        std::cout << "Loaded " << trainDataset.images.size() << " images in " << std::setprecision(2)
+        std::cout << "Loaded " << trainDataset.images.size() << " training images in " << std::setprecision(2)
                   << SecondsSince(loadStart) << " s, training on " << split.train.size() << ", validating on "
                   << split.validation.size() << '\n';
 
@@ -81,5 +82,30 @@ int main()
     }
 
     std::cout << "Training took " << std::setprecision(1) << SecondsSince(trainingStart) << " s" << '\n';
+
+    /** TESTING **/
+    std::vector<linalg::Vector> testImages;
+    try {
+        testImages = csv::ReadImages("data/fashion_mnist_test_vectors.csv");
+    } catch (const std::runtime_error &err) {
+        std::cerr << "Error while loading the test images: " << err.what() << '\n';
+        return EXIT_FAILURE;
+    }
+
+    // One prediction for every line of each vector file, validation images included
+    const auto predictionStart = std::chrono::steady_clock::now();
+    const std::vector<std::size_t> trainPredictions = training::Predict(network, trainDataset.images);
+    const std::vector<std::size_t> testPredictions = training::Predict(network, testImages);
+
+    try {
+        csv::WritePredictions("train_predictions.csv", trainPredictions);
+        csv::WritePredictions("test_predictions.csv", testPredictions);
+    } catch (const std::runtime_error &err) {
+        std::cerr << "Error while writing the predictions: " << err.what() << '\n';
+        return EXIT_FAILURE;
+    }
+
+    std::cout << "Predicted and wrote " << trainPredictions.size() << " training and " << testPredictions.size()
+              << " test predictions in " << std::setprecision(1) << SecondsSince(predictionStart) << " s" << '\n';
     return EXIT_SUCCESS;
 }

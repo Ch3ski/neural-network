@@ -59,6 +59,14 @@ std::vector<std::size_t> ReadLabels(const std::string &path);
 ///        two files have a different number of lines
 Dataset LoadDataset(const std::string &vectorsPath, const std::string &labelsPath);
 
+/// @brief Writes predictions in the format of the label files: one digit per
+///        line, nothing else, so line i is the prediction for image i
+///        The file is created, or replaced if it exists
+/// @param path        Path of the file, e.g. "test_predictions.csv"
+/// @param predictions Predicted class of every image, in the order of the images
+/// @throw std::runtime_error if the file cannot be opened or writing fails
+void WritePredictions(const std::string &path, const std::vector<std::size_t> &predictions);
+
 /// @brief Creates the one-hot target vector of a label: c_classCount zeros and
 ///        a 1 at index label, the target t for a softmax output layer
 /// @param label Digit 0 to c_classCount − 1

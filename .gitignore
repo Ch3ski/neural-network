@@ -2,6 +2,10 @@
 data/*
 !data/.gitkeep
 
+# Prediction files written by every run of the network
+train_predictions.csv
+test_predictions.csv
+
 # Prerequisites
 *.d
 
