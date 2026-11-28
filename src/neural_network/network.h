@@ -3,10 +3,30 @@
 #include "layer.h"
 
 #include <cstddef>
+#include <random>
 #include <vector>
 
 namespace nn
 {
+
+/// What can be chosen freely for one layer of a network built from a description.
+/// The number of inputs is not part of it: it is always the neuron count of the
+/// layer below, or the network input size for the first layer.
+struct LayerSpec {
+    /// Activation function σ of every neuron in the layer
+    actifunc::Type activation;
+    /// Number of neurons in the layer
+    std::size_t neurons;
+};
+
+/// Shape of a network: the input size and the layers from input to output,
+/// e.g. input 784, then {ReLu, 128}, then {Softmax, 10}.
+struct NetworkDescription {
+    /// Size of the input vector x, the number of inputs of the first layer
+    std::size_t inputSize;
+    /// Layers in order from input to output
+    std::vector<LayerSpec> layers;
+};
 
 /// Feed-forward neural network: an ordered list of layers, where the output
 /// of each layer is the input of the next one.
@@ -17,6 +37,17 @@ public:
     /// @param layers Layers in order from input to output, taken by value and moved in
     /// @pre layers is not empty
     explicit Network(std::vector<Layer> layers);
+
+    /// @brief Creates a network with random weights and zero biases, for training
+    ///        Each layer gets the neuron count of the layer below as its number of inputs,
+    ///        the first one gets description.inputSize
+    /// @param randomGenerator Generator for the initial weights, taken by reference and
+    ///                        passed on to every layer, so the caller keeps it and
+    ///                        can use it later, e.g. for shuffling
+    /// @param description     Input size and the activation and neuron count of each layer
+    /// @pre description.inputSize > 0, description.layers is not empty
+    /// @pre Every layer has at least one neuron, only the last one may be softmax
+    Network(std::mt19937 &randomGenerator, const NetworkDescription &description);
 
     /// @brief Returns the outputs y of the last layer from the last forward(), read-only
     /// @return Const reference to the outputs, no copy
