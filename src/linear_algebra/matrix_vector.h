@@ -130,6 +130,8 @@ inline void ApplyMove(Matrix &point, const Matrix &firstMoment, const Matrix &se
 ///        moment = (1 − factor) · moment + factor · sampleᵖ, the exponential
 ///        moving average of the power p of the samples
 ///        With p = 1 it is the Adam first moment m, with p = 2 the second moment v
+///        p = 1 and p = 2 are computed with plain multiplication, any other
+///        power falls back to the much slower std::pow
 /// @param moment Running average that is changed, e.g. m or v of the biases
 /// @param sample New value it moves towards, e.g. the averaged bias gradient g
 /// @param factor Share of the new sample, 1 − β for an Adam decay β
@@ -140,7 +142,13 @@ inline void UpdateMoment(Vector &moment, const Vector &sample, const double fact
     assert(moment.size() == sample.size() && "UpdateMoment: vector moment and sample need to have same size");
 
     for (std::size_t i = 0; i < moment.size(); ++i) {
-        moment[i] = (1 - factor) * moment[i] + factor * std::pow(sample[i], power);
+        if (power == 1) {
+            moment[i] = (1 - factor) * moment[i] + factor * sample[i];
+        } else if (power == 2) {
+            moment[i] = (1 - factor) * moment[i] + factor * sample[i] * sample[i];
+        } else {
+            moment[i] = (1 - factor) * moment[i] + factor * std::pow(sample[i], power);
+        }
     }
 }
 
@@ -148,6 +156,8 @@ inline void UpdateMoment(Vector &moment, const Vector &sample, const double fact
 ///        moment = (1 − factor) · moment + factor · sampleᵖ, the exponential
 ///        moving average of the power p of the samples
 ///        With p = 1 it is the Adam first moment m, with p = 2 the second moment v
+///        p = 1 and p = 2 are computed with plain multiplication, any other
+///        power falls back to the much slower std::pow
 /// @param moment Running average that is changed, e.g. m or v of the weights
 /// @param sample New value it moves towards, e.g. the averaged weight gradient g
 /// @param factor Share of the new sample, 1 − β for an Adam decay β
@@ -159,7 +169,13 @@ inline void UpdateMoment(Matrix &moment, const Matrix &sample, const double fact
     assert(moment.cols() == sample.cols() && "UpdateMoment: matrix moment and sample need to have same columns");
 
     for (std::size_t i = 0; i < moment.size(); ++i) {
-        moment(i) = (1 - factor) * moment(i) + factor * std::pow(sample(i), power);
+        if (power == 1) {
+            moment(i) = (1 - factor) * moment(i) + factor * sample(i);
+        } else if (power == 2) {
+            moment(i) = (1 - factor) * moment(i) + factor * sample(i) * sample(i);
+        } else {
+            moment(i) = (1 - factor) * moment(i) + factor * std::pow(sample(i), power);
+        }
     }
 }
 
