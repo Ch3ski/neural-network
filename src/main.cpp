@@ -33,6 +33,9 @@ static double SecondsSince(std::chrono::steady_clock::time_point start)
 
 int main()
 {
+    // Start of the whole run, for the total time printed at the end
+    const auto programStart = std::chrono::steady_clock::now();
+
     // Fixed-point output for every number printed below, set once here
     std::cout << std::fixed;
     std::mt19937 gen(c_seed);
@@ -87,6 +90,7 @@ int main()
     std::vector<linalg::Vector> testImages;
     try {
         testImages = csv::ReadImages("data/fashion_mnist_test_vectors.csv");
+
     } catch (const std::runtime_error &err) {
         std::cerr << "Error while loading the test images: " << err.what() << '\n';
         return EXIT_FAILURE;
@@ -100,6 +104,7 @@ int main()
     try {
         csv::WritePredictions("train_predictions.csv", trainPredictions);
         csv::WritePredictions("test_predictions.csv", testPredictions);
+
     } catch (const std::runtime_error &err) {
         std::cerr << "Error while writing the predictions: " << err.what() << '\n';
         return EXIT_FAILURE;
@@ -107,5 +112,9 @@ int main()
 
     std::cout << "Predicted and wrote " << trainPredictions.size() << " training and " << testPredictions.size()
               << " test predictions in " << std::setprecision(1) << SecondsSince(predictionStart) << " s" << '\n';
+
+    // Everything after compiling: loading, training, predicting and writing;
+    // the 10 minute limit on Aura also includes the compilation in run.sh
+    std::cout << "Total time " << std::setprecision(1) << SecondsSince(programStart) << " s" << '\n';
     return EXIT_SUCCESS;
 }
