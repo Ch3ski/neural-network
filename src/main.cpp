@@ -1,6 +1,7 @@
 #include "data/csv_parser.h"
 #include "linear_algebra/vector.h"
 #include "neural_network/activation_functions.h"
+#include "neural_network/layer.h"
 #include "neural_network/network.h"
 #include "training/training.h"
 
@@ -23,7 +24,13 @@ constexpr int c_epochs = 100;
 /// Number of samples per mini-batch, a learning step after each batch
 constexpr std::size_t c_batchSize = 32;
 /// Learning rate η of every learning step
-constexpr double c_learningRate = 0.1;
+constexpr double c_learningRate = 0.001;
+
+constexpr double c_firstMomentDecay = 0.9;
+
+constexpr double c_secondMomentDecay = 0.999;
+
+constexpr double c_epsilon = 1e-8;
 
 /// @brief Seconds since start, for the timing output
 static double SecondsSince(std::chrono::steady_clock::time_point start)
@@ -67,7 +74,12 @@ int main()
         return EXIT_FAILURE;
     }
 
-    const nn::TrainingSettings settings{.batchSize = c_batchSize, .learningRate = c_learningRate};
+    const nn::LearningSettings settings{
+        .batchSize = c_batchSize,
+        .learningRate = c_learningRate,
+        .firstMomentDecay = c_firstMomentDecay,
+        .secondMomentDecay = c_secondMomentDecay,
+        .epsilon = c_epsilon};
     const auto trainingStart = std::chrono::steady_clock::now();
 
     for (int epoch = 1; epoch <= c_epochs; ++epoch) {

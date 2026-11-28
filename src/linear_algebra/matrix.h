@@ -72,6 +72,12 @@ public:
     ///        Used to clear the accumulated weight gradient after a learning step
     void reset();
 
+    /* OPERATIONS */
+    /// @brief Divides every element by scalar, in place
+    /// @param scalar Divisor
+    /// @return Reference to this matrix
+    Matrix &operator/=(double scalar);
+
 private:
     /// Number of rows
     std::size_t m_rows;
@@ -143,4 +149,13 @@ inline void Matrix::reset()
         value = 0.0;
     }
 }
+
+inline Matrix &Matrix::operator/=(double scalar)
+{
+    for (double &value : m_data) {
+        value /= scalar;
+    }
+    return *this;
+}
+
 } // namespace linalg

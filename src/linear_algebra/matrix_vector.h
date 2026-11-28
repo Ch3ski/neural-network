@@ -4,6 +4,7 @@
 #include "linear_algebra/vector.h"
 
 #include <cassert>
+#include <cmath>
 #include <cstddef>
 
 /// Operations that combine a Matrix with a Vector.
@@ -73,38 +74,92 @@ inline void AddOuterProduct(const Vector &v1, const Vector &v2, Matrix &out)
     }
 }
 
-/// @brief Moves a vector in place by a scaled step: point += scale · move,
-///        no temporary vector is created
-///        For gradient descent pass the gradient as move and a negative scale (−η / n),
-///        the point then moves against the gradient, towards a lower error
-/// @param point Vector that is changed, e.g. the biases b
-/// @param move  Direction of the step, e.g. the bias gradient db
-/// @param scale Factor the step is multiplied by
-/// @pre point.size() == move.size()
-inline void ApplyMove(Vector &point, const Vector &move, const double scale)
+/// @brief Moves a vector in place by one Adam step, element by element:
+///        point −= η · m̂ / (√v̂ + ε), with the corrected moments m̂ = m / c₁ and
+///        v̂ = v / c₂ computed per element, no temporary vector is created
+///        The stored moments are only read, they stay uncorrected
+/// @param point            Vector that is changed, e.g. the biases b
+/// @param firstMoment      Running average m of the gradient
+/// @param secondMoment     Running average v of the squared gradient
+/// @param learningRate     Learning rate η, the size of the step
+/// @param firstCorrection  c₁ = 1 − β₁ᵗ, the divisor that corrects m for starting at 0
+/// @param secondCorrection c₂ = 1 − β₂ᵗ, the divisor that corrects v for starting at 0
+/// @param epsilon          ε added to √v̂, keeps the division finite when v̂ is 0
+/// @pre point, firstMoment and secondMoment have the same size
+inline void ApplyMove(Vector &point, const Vector &firstMoment, const Vector &secondMoment, const double learningRate,
+                      const double firstCorrection, const double secondCorrection, const double epsilon)
 {
-    assert(point.size() == move.size() && "ApplyMove: vector point and move need to have same size");
+    assert(point.size() == firstMoment.size() && "ApplyMove: vector point and first moment need to have same size");
+    assert(point.size() == secondMoment.size() && "ApplyMove: vector point and second moment need to have same size");
 
     for (std::size_t i = 0; i < point.size(); ++i) {
-        point[i] += move[i] * scale;
+        const double correctedFirstMoment = firstMoment[i] / firstCorrection;
+        const double correctedSecondMoment = secondMoment[i] / secondCorrection;
+        point[i] -= learningRate * correctedFirstMoment / (std::sqrt(correctedSecondMoment) + epsilon);
     }
 }
 
-/// @brief Moves a matrix in place by a scaled step: point += scale · move,
-///        element by element, no temporary matrix is created
-///        For gradient descent pass the gradient as move and a negative scale (−η / n),
-///        the point then moves against the gradient, towards a lower error
-/// @param point Matrix that is changed, e.g. the weights W
-/// @param move  Direction of the step, e.g. the weight gradient dW
-/// @param scale Factor the step is multiplied by
-/// @pre point.rows() == move.rows() and point.cols() == move.cols()
-inline void ApplyMove(Matrix &point, const Matrix &move, const double scale)
+/// @brief Moves a matrix in place by one Adam step, element by element:
+///        point −= η · m̂ / (√v̂ + ε), with the corrected moments m̂ = m / c₁ and
+///        v̂ = v / c₂ computed per element, no temporary matrix is created
+///        The stored moments are only read, they stay uncorrected
+/// @param point            Matrix that is changed, e.g. the weights W
+/// @param firstMoment      Running average m of the gradient
+/// @param secondMoment     Running average v of the squared gradient
+/// @param learningRate     Learning rate η, the size of the step
+/// @param firstCorrection  c₁ = 1 − β₁ᵗ, the divisor that corrects m for starting at 0
+/// @param secondCorrection c₂ = 1 − β₂ᵗ, the divisor that corrects v for starting at 0
+/// @param epsilon          ε added to √v̂, keeps the division finite when v̂ is 0
+/// @pre point, firstMoment and secondMoment have the same rows and columns
+inline void ApplyMove(Matrix &point, const Matrix &firstMoment, const Matrix &secondMoment, const double learningRate,
+                      const double firstCorrection, const double secondCorrection, const double epsilon)
 {
-    assert(point.rows() == move.rows() && "ApplyMove: matrix point and move need to have same rows");
-    assert(point.cols() == move.cols() && "ApplyMove: matrix point and move need to have same columns");
+    assert(point.rows() == firstMoment.rows() && "ApplyMove: matrix point and first moment need to have same rows");
+    assert(point.cols() == firstMoment.cols() && "ApplyMove: matrix point and first moment need to have same columns");
+    assert(point.rows() == secondMoment.rows() && "ApplyMove: matrix point and second moment need to have same rows");
+    assert(point.cols() == secondMoment.cols() && "ApplyMove: matrix point and second moment need to have same columns");
 
     for (std::size_t i = 0; i < point.size(); ++i) {
-        point(i) += move(i) * scale;
+        const double correctedFirstMoment = firstMoment(i) / firstCorrection;
+        const double correctedSecondMoment = secondMoment(i) / secondCorrection;
+        point(i) -= learningRate * correctedFirstMoment / (std::sqrt(correctedSecondMoment) + epsilon);
+    }
+}
+
+/// @brief Updates a running average in place, element by element:
+///        moment = (1 − factor) · moment + factor · sampleᵖ, the exponential
+///        moving average of the power p of the samples
+///        With p = 1 it is the Adam first moment m, with p = 2 the second moment v
+/// @param moment Running average that is changed, e.g. m or v of the biases
+/// @param sample New value it moves towards, e.g. the averaged bias gradient g
+/// @param factor Share of the new sample, 1 − β for an Adam decay β
+/// @param power  Power p the sample is raised to, the order of the moment
+/// @pre moment.size() == sample.size()
+inline void UpdateMoment(Vector &moment, const Vector &sample, const double factor, const std::size_t power)
+{
+    assert(moment.size() == sample.size() && "UpdateMoment: vector moment and sample need to have same size");
+
+    for (std::size_t i = 0; i < moment.size(); ++i) {
+        moment[i] = (1 - factor) * moment[i] + factor * std::pow(sample[i], power);
+    }
+}
+
+/// @brief Updates a running average in place, element by element:
+///        moment = (1 − factor) · moment + factor · sampleᵖ, the exponential
+///        moving average of the power p of the samples
+///        With p = 1 it is the Adam first moment m, with p = 2 the second moment v
+/// @param moment Running average that is changed, e.g. m or v of the weights
+/// @param sample New value it moves towards, e.g. the averaged weight gradient g
+/// @param factor Share of the new sample, 1 − β for an Adam decay β
+/// @param power  Power p the sample is raised to, the order of the moment
+/// @pre moment and sample have the same rows and columns
+inline void UpdateMoment(Matrix &moment, const Matrix &sample, const double factor, const std::size_t power)
+{
+    assert(moment.rows() == sample.rows() && "UpdateMoment: matrix moment and sample need to have same rows");
+    assert(moment.cols() == sample.cols() && "UpdateMoment: matrix moment and sample need to have same columns");
+
+    for (std::size_t i = 0; i < moment.size(); ++i) {
+        moment(i) = (1 - factor) * moment(i) + factor * std::pow(sample(i), power);
     }
 }
 

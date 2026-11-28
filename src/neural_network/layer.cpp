@@ -18,12 +18,17 @@ Layer::Layer(actifunc::Type activationType, linalg::Matrix weights, linalg::Vect
     : m_activationType{activationType}
     , m_weights(std::move(weights))
     , m_gradientWeight(m_weights.rows(), m_weights.cols(), 0.0)
+    , m_meanGradientWeight(m_weights.rows(), m_weights.cols(), 0.0)
+    , m_meanSquaredGradientWeight(m_weights.rows(), m_weights.cols(), 0.0)
     , m_bias(std::move(bias))
     , m_gradientBias(m_bias.size(), 0.0)
+    , m_meanGradientBias(m_bias.size(), 0.0)
+    , m_meanSquaredGradientBias(m_bias.size(), 0.0)
     , m_potentials(m_weights.rows(), 0.0)
     , m_outputs(m_weights.rows(), 0.0)
     , m_outputDerivative(m_weights.rows(), 0.0)
     , m_deltas(m_weights.rows(), 0.0)
+    , m_learningStep(0)
 {
     assert(m_bias.size() == m_weights.rows() && "Layer: bias size differs from the number of neurons");
 }
@@ -71,10 +76,25 @@ void Layer::backward(const Layer &upperLayer, const linalg::Vector &input)
     updateGradients(input);
 }
 
-void Layer::learningStep(const double batchLearningRate)
+void Layer::learningStep(const LearningSettings &settings, const std::size_t currentLearningBatch)
 {
-    linalg::ApplyMove(m_bias, m_gradientBias, -batchLearningRate);
-    linalg::ApplyMove(m_weights, m_gradientWeight, -batchLearningRate);
+    assert(currentLearningBatch > 0 && "Layer learningStep: needs at least one sample since the last step");
+
+    ++m_learningStep;
+    const double c1 = 1 - std::pow(settings.firstMomentDecay, m_learningStep);
+    const double c2 = 1 - std::pow(settings.secondMomentDecay, m_learningStep);
+
+    const auto sampleCount = static_cast<double>(currentLearningBatch);
+    m_gradientBias /= sampleCount;
+    m_gradientWeight /= sampleCount;
+
+    linalg::UpdateMoment(m_meanGradientBias, m_gradientBias, 1 - settings.firstMomentDecay, 1);
+    linalg::UpdateMoment(m_meanSquaredGradientBias, m_gradientBias, 1 - settings.secondMomentDecay, 2);
+    linalg::UpdateMoment(m_meanGradientWeight, m_gradientWeight, 1 - settings.firstMomentDecay, 1);
+    linalg::UpdateMoment(m_meanSquaredGradientWeight, m_gradientWeight, 1 - settings.secondMomentDecay, 2);
+
+    linalg::ApplyMove(m_bias, m_meanGradientBias, m_meanSquaredGradientBias, settings.learningRate, c1, c2, settings.epsilon);
+    linalg::ApplyMove(m_weights, m_meanGradientWeight, m_meanSquaredGradientWeight, settings.learningRate, c1, c2, settings.epsilon);
 
     m_gradientBias.reset();
     m_gradientWeight.reset();

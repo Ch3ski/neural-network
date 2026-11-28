@@ -10,6 +10,21 @@
 namespace nn
 {
 
+/// Settings of the training: the batch size used by Network::train and the
+/// Adam settings of every learning step.
+struct LearningSettings {
+    /// Number of samples n per mini-batch: a learning step after every n samples
+    std::size_t batchSize;
+    /// Learning rate η of every learning step, about the size of each weight's move
+    double learningRate;
+    /// β₁: share of the old first moment m kept in each step, the rest is the new gradient
+    double firstMomentDecay;
+    /// β₂: share of the old second moment v kept in each step, the rest is the new squared gradient
+    double secondMomentDecay;
+    /// ε: added to √v̂ in the step, keeps the division finite when v̂ is 0
+    double epsilon;
+};
+
 /// One fully connected layer: every neuron is connected to every input.
 /// Neuron j's weights are row j of m_weights and its bias is m_bias[j].
 class Layer
@@ -86,13 +101,16 @@ public:
     /// @pre The activation is not softmax, softmax is only allowed in the output layer
     void backward(const Layer &upperLayer, const linalg::Vector &input);
 
-    /// @brief Gradient descent step with the gradients averaged over the batch:
-    ///        W −= (η / n) · dW and b −= (η / n) · db, then resets dW and db to 0
-    ///        for the next batch
-    ///        The layer does not know n, the caller passes the already divided rate
-    /// @param batchLearningRate Batch learning rate η / n: the learning rate η divided by
-    ///                          the number n of samples accumulated since the last step
-    void learningStep(const double batchLearningRate);
+    /// @brief Adam step with the gradients averaged over the batch, g = dW / n:
+    ///        updates the running averages m of g and v of g², then moves every
+    ///        weight and bias by η · m̂ / (√v̂ + ε) with the corrected m̂ and v̂,
+    ///        then resets dW and db to 0 for the next batch
+    ///        m, v and the step counter are kept across batches and epochs
+    /// @param settings             Learning rate η, decays β₁ and β₂, and ε
+    /// @param currentLearningBatch Number n of samples accumulated since the last
+    ///                             step, fewer than the batch size for the last batch
+    /// @pre currentLearningBatch > 0
+    void learningStep(const LearningSettings &settings, const std::size_t currentLearningBatch);
 
 private:
     /// @brief Shared end of both backward() overloads: multiplies m_deltas,
@@ -112,11 +130,23 @@ private:
     linalg::Matrix m_weights;
     /// Weight gradient ∂E/∂W, the same size as W (neurons × inputs)
     linalg::Matrix m_gradientWeight;
+    /// Adam first moment m of W: running average of the batch-averaged weight gradient
+    /// Kept across batches and epochs, the same size as W
+    linalg::Matrix m_meanGradientWeight;
+    /// Adam second moment v of W: running average of the squared batch-averaged
+    /// weight gradient, kept across batches and epochs, the same size as W
+    linalg::Matrix m_meanSquaredGradientWeight;
 
     /// Bias vector b, one value per neuron in this layer
     linalg::Vector m_bias;
     /// Bias gradient ∂E/∂b, one value per neuron in this layer
     linalg::Vector m_gradientBias;
+    /// Adam first moment m of b: running average of the batch-averaged bias gradient
+    /// Kept across batches and epochs, one value per neuron
+    linalg::Vector m_meanGradientBias;
+    /// Adam second moment v of b: running average of the squared batch-averaged
+    /// bias gradient, kept across batches and epochs, one value per neuron
+    linalg::Vector m_meanSquaredGradientBias;
 
     /// Inner potentials ξ = W · x + b from the last forward pass, one per neuron
     linalg::Vector m_potentials;
@@ -128,6 +158,10 @@ private:
 
     /// Deltas δ = ∂E/∂ξ from the last backward pass, one per neuron
     linalg::Vector m_deltas;
+
+    /// Adam step counter t: number of learning steps so far, never reset
+    /// Used for the corrections c₁ = 1 − β₁ᵗ and c₂ = 1 − β₂ᵗ
+    std::size_t m_learningStep;
 };
 
 inline const linalg::Matrix &Layer::weights() const

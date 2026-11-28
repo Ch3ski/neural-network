@@ -1,5 +1,6 @@
 #include "network.h"
 #include "neural_network/activation_functions.h"
+#include "neural_network/layer.h"
 
 #include <algorithm>
 #include <cassert>
@@ -74,15 +75,14 @@ void Network::backward(const linalg::Vector &input, const linalg::Vector &target
     ++m_learningSamples;
 }
 
-void Network::learningStep(const double learningRate)
+void Network::learningStep(const LearningSettings &settings)
 {
     if (m_learningSamples == 0) {
         return;
     }
 
-    const double batchLearningRate = learningRate / m_learningSamples;
     for (Layer &layer : m_layers) {
-        layer.learningStep(batchLearningRate);
+        layer.learningStep(settings, m_learningSamples);
     }
     m_learningSamples = 0;
 }
@@ -108,7 +108,7 @@ double Network::loss(const linalg::Vector &target) const
 }
 
 double Network::train(const std::vector<linalg::Vector> &inputs, const std::vector<linalg::Vector> &targets,
-                      const std::vector<std::size_t> &indices, const TrainingSettings &settings,
+                      const std::vector<std::size_t> &indices, const LearningSettings &settings,
                       std::mt19937 &randomGenerator)
 {
     assert(inputs.size() == targets.size() && "Network train: inputs and targets differ in size");
@@ -131,10 +131,10 @@ double Network::train(const std::vector<linalg::Vector> &inputs, const std::vect
         backward(inputs[index], targets[index]);
 
         if (m_learningSamples == settings.batchSize) {
-            learningStep(settings.learningRate);
+            learningStep(settings);
         }
     }
-    learningStep(settings.learningRate);
+    learningStep(settings);
 
     return totalLoss / static_cast<double>(order.size());
 }

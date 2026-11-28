@@ -28,14 +28,6 @@ struct NetworkDescription {
     std::vector<LayerSpec> layers;
 };
 
-/// Settings of one training epoch, see Network::train.
-struct TrainingSettings {
-    /// Number of samples n per mini-batch: a learning step after every n samples
-    std::size_t batchSize;
-    /// Learning rate η of every learning step
-    double learningRate;
-};
-
 /// Feed-forward neural network: an ordered list of layers, where the output
 /// of each layer is the input of the next one.
 class Network
@@ -83,14 +75,14 @@ public:
     /// @note With a single layer, that layer is the output layer and its input is input
     void backward(const linalg::Vector &input, const linalg::Vector &target);
 
-    /// @brief Gradient descent step in every layer with the gradients averaged
-    ///        over the n samples since the last step: W −= (η / n) · dW,
-    ///        b −= (η / n) · db, then clears dW, db and the sample count
-    ///        for the next batch
+    /// @brief Adam step in every layer with the gradients averaged over the n
+    ///        samples since the last step (see Layer::learningStep), then clears
+    ///        the sample count for the next batch
     ///        Does nothing if backward() was not called since the last step (n = 0),
-    ///        so calling it twice in a row does not change the network
-    /// @param learningRate Learning rate η, the size of the step
-    void learningStep(const double learningRate);
+    ///        so calling it twice in a row does not change the network and does
+    ///        not advance the Adam step counter
+    /// @param settings Learning rate η, decays β₁ and β₂, and ε of the step
+    void learningStep(const LearningSettings &settings);
 
     /// @brief Loss of the last forward() against a target, the loss that
     ///        backward() minimises for the output layer:
@@ -111,7 +103,7 @@ public:
     /// @param inputs          Input vectors x of all samples
     /// @param targets         Target vectors t, targets[i] belongs to inputs[i]
     /// @param indices         Which samples to train on, each one once per epoch
-    /// @param settings        Batch size and learning rate
+    /// @param settings        Batch size and the Adam settings of every learning step
     /// @param randomGenerator Generator for the shuffle, the caller keeps it
     /// @return Average loss of the samples, each measured in its forward pass
     ///         before that sample's learning step, 0 if indices is empty
@@ -120,7 +112,7 @@ public:
     /// @pre No backward() since the last learningStep(), its gradients would be
     ///      added to the first batch
     double train(const std::vector<linalg::Vector> &inputs, const std::vector<linalg::Vector> &targets,
-                 const std::vector<std::size_t> &indices, const TrainingSettings &settings,
+                 const std::vector<std::size_t> &indices, const LearningSettings &settings,
                  std::mt19937 &randomGenerator);
 
 private:
