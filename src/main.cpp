@@ -1,10 +1,12 @@
 #include "data/csv_parser.h"
+#include "linear_algebra/vector.h"
 #include "neural_network/activation_functions.h"
 #include "neural_network/network.h"
 #include "training/training.h"
 
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <random>
@@ -17,7 +19,7 @@ constexpr unsigned int c_seed = 42;
 /// Number of training images held back for validation, the rest is trained on
 constexpr std::size_t c_validationSize = 6000;
 /// Number of passes over the training samples
-constexpr int c_epochs = 10;
+constexpr int c_epochs = 100;
 /// Number of samples per mini-batch, a learning step after each batch
 constexpr std::size_t c_batchSize = 32;
 /// Learning rate η of every learning step
@@ -31,49 +33,51 @@ static double SecondsSince(std::chrono::steady_clock::time_point start)
 
 int main()
 {
+    std::mt19937 gen(c_seed);
+
+    const nn::NetworkDescription desc{
+        .inputSize = csv::c_imageSize,
+        .layers = std::vector<nn::LayerSpec>{
+            nn::LayerSpec{.activation = actifunc::Type::ReLu, .neurons = 128},
+            nn::LayerSpec{.activation = actifunc::Type::Softmax, .neurons = csv::c_classCount}}};
+    nn::Network network(gen, desc);
+
+    csv::Dataset trainDataset;
+    std::vector<linalg::Vector> targets;
+    training::Split split;
+
     try {
-        std::mt19937 gen(c_seed);
-
-        const nn::NetworkDescription desc{
-            .inputSize = csv::c_imageSize,
-            .layers = std::vector<nn::LayerSpec>{
-                nn::LayerSpec{.activation = actifunc::Type::ReLu, .neurons = 128},
-                nn::LayerSpec{.activation = actifunc::Type::Softmax, .neurons = csv::c_classCount}}};
-
-        nn::Network network(gen, desc);
-
         const auto loadStart = std::chrono::steady_clock::now();
-        const csv::Dataset trainDataset =
-            csv::LoadDataset("data/fashion_mnist_train_vectors.csv", "data/fashion_mnist_train_labels.csv");
-        const std::vector<linalg::Vector> targets = training::TargetsFromLabels(trainDataset.labels);
-        const training::Split split = training::SplitIndices(trainDataset.images.size(), c_validationSize, gen);
+        trainDataset = csv::LoadDataset("data/fashion_mnist_train_vectors.csv", "data/fashion_mnist_train_labels.csv");
+        targets = training::TargetsFromLabels(trainDataset.labels);
+        split = training::SplitIndices(trainDataset.images.size(), c_validationSize, gen);
 
         std::cout << "Loaded " << trainDataset.images.size() << " images in " << std::fixed << std::setprecision(2)
                   << SecondsSince(loadStart) << " s, training on " << split.train.size() << ", validating on "
                   << split.validation.size() << '\n';
 
-        const nn::TrainingSettings settings{.batchSize = c_batchSize, .learningRate = c_learningRate};
-
-        const auto trainingStart = std::chrono::steady_clock::now();
-        for (int epoch = 1; epoch <= c_epochs; ++epoch) {
-            const auto epochStart = std::chrono::steady_clock::now();
-            const double trainLoss = network.train(trainDataset.images, targets, split.train, settings, gen);
-            const double epochSeconds = SecondsSince(epochStart);
-
-            const training::Evaluation validation =
-                training::Evaluate(network, trainDataset.images, targets, split.validation);
-
-            std::cout << "Epoch " << std::setw(2) << epoch << ": " << std::setprecision(1) << epochSeconds
-                      << " s, train loss " << std::setprecision(4) << trainLoss << ", validation loss "
-                      << validation.loss << ", validation accuracy " << std::setprecision(2)
-                      << 100.0 * validation.accuracy << " %" << '\n';
-        }
-        std::cout << "Training took " << std::setprecision(1) << SecondsSince(trainingStart) << " s" << '\n';
-
     } catch (const std::runtime_error &err) {
-        std::cerr << "Error: " << err.what() << '\n';
-        return 1;
+        std::cerr << "Error while loading the dataset: " << err.what() << '\n';
+        return EXIT_FAILURE;
     }
 
-    return 0;
+    const nn::TrainingSettings settings{.batchSize = c_batchSize, .learningRate = c_learningRate};
+    const auto trainingStart = std::chrono::steady_clock::now();
+
+    for (int epoch = 1; epoch <= c_epochs; ++epoch) {
+        const auto epochStart = std::chrono::steady_clock::now();
+        const double trainLoss = network.train(trainDataset.images, targets, split.train, settings, gen);
+        const double epochSeconds = SecondsSince(epochStart);
+
+        const training::Evaluation validation =
+            training::Evaluate(network, trainDataset.images, targets, split.validation);
+
+        std::cout << "Epoch " << std::setw(2) << epoch << ": " << std::setprecision(1) << epochSeconds
+                  << " s, train loss " << std::setprecision(4) << trainLoss << ", validation loss "
+                  << validation.loss << ", validation accuracy " << std::setprecision(2)
+                  << 100.0 * validation.accuracy << " %" << '\n';
+    }
+
+    std::cout << "Training took " << std::setprecision(1) << SecondsSince(trainingStart) << " s" << '\n';
+    return EXIT_SUCCESS;
 }
