@@ -17,15 +17,19 @@ static const std::vector<double> c_targets{0.0, 1.0, 1.0, 0.0};
 /// Seeds the assignment allows
 static const std::vector<unsigned int> c_allowedSeeds{0, 1, 2, 3, 42};
 
-/// @brief Creates a random 2 → 2 (Sigmoid) → 1 (Sigmoid) network, so the output
+/// Hidden neurons of the XOR network
+static constexpr std::size_t c_hiddenNeurons = 4;
+
+/// @brief Creates a random 2 → 4 (Sigmoid) → 1 (Sigmoid) network, so the output
 ///        layer uses MSE
-/// @note With only 2 hidden neurons tanh gets stuck at output 0.5 for most
-///       allowed seeds (tried), sigmoid with online learning learns for all of
-///       them
+/// @note With only 2 hidden neurons Adam gets stuck at output 0.5 for some
+///       allowed seeds, with any η from 0.01 to 0.1 (tried); with 4 hidden
+///       neurons every allowed seed learns XOR for all of them
 static nn::Network xor_network(std::mt19937 &randomGenerator) {
   return nn::Network(
       randomGenerator,
-      nn::NetworkDescription{2, {{Type::Sigmoid, 2}, {Type::Sigmoid, 1}}});
+      nn::NetworkDescription{
+          2, {{Type::Sigmoid, c_hiddenNeurons}, {Type::Sigmoid, 1}}});
 }
 
 /// @brief MSE loss over the four samples, E = Σ ½ (y − t)²
@@ -39,14 +43,22 @@ static double xor_loss(nn::Network &network) {
   return loss;
 }
 
-/// @brief Online learning: a learning step after every sample, η = 2,
-///        5000 epochs over the four samples
+/// Adam settings of the XOR training: η = 0.05, the middle of the range 0.01
+/// to 0.1 where every allowed seed learns, and the usual decays and ε
+static const nn::LearningSettings c_settings{.batchSize = 1,
+                                             .learningRate = 0.05,
+                                             .firstMomentDecay = 0.9,
+                                             .secondMomentDecay = 0.999,
+                                             .epsilon = 1e-8};
+
+/// @brief Online learning: an Adam step after every sample, 5000 epochs over
+///        the four samples
 static void train_xor(nn::Network &network) {
   for (int epoch = 0; epoch < 5000; ++epoch) {
     for (std::size_t sample = 0; sample < c_inputs.size(); ++sample) {
       network.forward(c_inputs[sample]);
       network.backward(c_inputs[sample], linalg::Vector{c_targets[sample]});
-      network.learningStep(2.0);
+      network.learningStep(c_settings);
     }
   }
 }
@@ -67,10 +79,10 @@ static void test_random_network_shape() {
   nn::Network network = xor_network(randomGenerator);
 
   CHECK(network.layers().size() == 2);
-  CHECK(network.layers()[0].weights().rows() == 2);
+  CHECK(network.layers()[0].weights().rows() == c_hiddenNeurons);
   CHECK(network.layers()[0].weights().cols() == 2);
   CHECK(network.layers()[1].weights().rows() == 1);
-  CHECK(network.layers()[1].weights().cols() == 2);
+  CHECK(network.layers()[1].weights().cols() == c_hiddenNeurons);
 }
 
 /// @brief With seed 42 the network learns XOR and the loss drops to a small

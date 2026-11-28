@@ -23,13 +23,13 @@ constexpr std::size_t c_validationSize = 6000;
 constexpr int c_epochs = 100;
 /// Number of samples per mini-batch, a learning step after each batch
 constexpr std::size_t c_batchSize = 32;
-/// Learning rate η of every learning step
+/// Learning rate η of every Adam step, about how far each weight moves per step
 constexpr double c_learningRate = 0.001;
-
+/// Adam β₁: share of the old first moment m kept in each step (the paper's default)
 constexpr double c_firstMomentDecay = 0.9;
-
+/// Adam β₂: share of the old second moment v kept in each step (the paper's default)
 constexpr double c_secondMomentDecay = 0.999;
-
+/// Adam ε: keeps the division by √v̂ finite when v̂ is 0 (the paper's default)
 constexpr double c_epsilon = 1e-8;
 
 /// @brief Seconds since start, for the timing output
