@@ -29,6 +29,8 @@ add_executable(network
     # Headers
     src/data/csv_parser.h
 
+    src/training/training.h
+
     src/neural_network/layer.h
     src/neural_network/network.h
     src/neural_network/activation_functions.h
@@ -41,6 +43,8 @@ add_executable(network
     src/main.cpp
 
     src/data/csv_parser.cpp
+
+    src/training/training.cpp
 
     src/neural_network/layer.cpp
     src/neural_network/network.cpp

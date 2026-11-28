@@ -48,3 +48,14 @@ add_executable(csv_parser_tests
 )
 target_include_directories(csv_parser_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME csv_parser_tests COMMAND csv_parser_tests)
+
+add_executable(training_tests
+    training_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/training/training.cpp
+    ${CMAKE_SOURCE_DIR}/src/data/csv_parser.cpp
+    ${CMAKE_SOURCE_DIR}/src/neural_network/network.cpp
+    ${CMAKE_SOURCE_DIR}/src/neural_network/layer.cpp
+    ${CMAKE_SOURCE_DIR}/src/neural_network/activation_functions.cpp
+)
+target_include_directories(training_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME training_tests COMMAND training_tests)
