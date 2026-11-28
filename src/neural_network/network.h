@@ -28,6 +28,14 @@ struct NetworkDescription {
     std::vector<LayerSpec> layers;
 };
 
+/// Settings of one training epoch, see Network::train.
+struct TrainingSettings {
+    /// Number of samples n per mini-batch: a learning step after every n samples
+    std::size_t batchSize;
+    /// Learning rate η of every learning step
+    double learningRate;
+};
+
 /// Feed-forward neural network: an ordered list of layers, where the output
 /// of each layer is the input of the next one.
 class Network
@@ -83,6 +91,37 @@ public:
     ///        so calling it twice in a row does not change the network
     /// @param learningRate Learning rate η, the size of the step
     void learningStep(const double learningRate);
+
+    /// @brief Loss of the last forward() against a target, the loss that
+    ///        backward() minimises for the output layer:
+    ///        cross-entropy E = −Σ tᵢ · log yᵢ for a softmax output,
+    ///        MSE E = Σ ½ (yᵢ − tᵢ)² for any other output activation
+    ///        yᵢ is clamped to at least 1e-12 for the log, so E stays finite
+    /// @param target Target vector t
+    /// @return The loss E of this one sample
+    /// @pre forward() was called for the sample, target.size() == output().size()
+    double loss(const linalg::Vector &target) const;
+
+    /// @brief One training epoch over the samples at the given indices:
+    ///        shuffles the indices, then for each sample forward(), loss(),
+    ///        backward() and a learningStep() after every settings.batchSize
+    ///        samples; the last batch may be smaller
+    ///        Nothing is copied: inputs and targets are only read at the indices,
+    ///        so a split into training and validation is just two index lists
+    /// @param inputs          Input vectors x of all samples
+    /// @param targets         Target vectors t, targets[i] belongs to inputs[i]
+    /// @param indices         Which samples to train on, each one once per epoch
+    /// @param settings        Batch size and learning rate
+    /// @param randomGenerator Generator for the shuffle, the caller keeps it
+    /// @return Average loss of the samples, each measured in its forward pass
+    ///         before that sample's learning step, 0 if indices is empty
+    /// @pre inputs.size() == targets.size(), every index < inputs.size(),
+    ///      settings.batchSize > 0
+    /// @pre No backward() since the last learningStep(), its gradients would be
+    ///      added to the first batch
+    double train(const std::vector<linalg::Vector> &inputs, const std::vector<linalg::Vector> &targets,
+                 const std::vector<std::size_t> &indices, const TrainingSettings &settings,
+                 std::mt19937 &randomGenerator);
 
 private:
     /// Layers in order from input to output, never empty

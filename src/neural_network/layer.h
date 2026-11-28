@@ -52,6 +52,12 @@ public:
     /// @return Const reference to the deltas, no copy
     const linalg::Vector &deltas() const;
 
+    /// @brief Returns the activation function type of the layer
+    ///        The network reads it from the output layer to pick the loss:
+    ///        cross-entropy for softmax, MSE for any other activation
+    /// @return The activation type given to the constructor
+    actifunc::Type activationType() const;
+
     /// @brief Computes ξ = W · x + b and y = σ(ξ) for one input
     ///        Read the results with potentials() and outputs()
     /// @param input Input vector x, the previous layer's outputs or input to the network
@@ -142,6 +148,11 @@ inline const linalg::Vector &Layer::outputs() const
 inline const linalg::Vector &Layer::deltas() const
 {
     return m_deltas;
+}
+
+inline actifunc::Type Layer::activationType() const
+{
+    return m_activationType;
 }
 
 } // namespace nn
