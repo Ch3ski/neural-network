@@ -30,3 +30,13 @@ add_executable(network_tests
 )
 target_include_directories(network_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME network_tests COMMAND network_tests)
+
+# Trains XOR from random weights, proves the network can learn
+add_executable(xor_tests
+    xor_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/neural_network/network.cpp
+    ${CMAKE_SOURCE_DIR}/src/neural_network/layer.cpp
+    ${CMAKE_SOURCE_DIR}/src/neural_network/activation_functions.cpp
+)
+target_include_directories(xor_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME xor_tests COMMAND xor_tests)
